@@ -37,6 +37,9 @@ structure MultipleBackendPutObjectInput {
     @httpHeader("X-Scal-Content-Encoding")
     ContentEncoding: String,
 
+    @httpHeader("X-Scal-Content-Language")
+    ContentLanguage: String,
+
     @httpHeader("X-Scal-Canonical-Id")
     CanonicalID: String,
 

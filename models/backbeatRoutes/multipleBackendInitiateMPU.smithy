@@ -43,6 +43,9 @@ structure MultipleBackendInitiateMPUInput {
     @httpHeader("X-Scal-Content-Encoding")
     ContentEncoding: String,
     
+    @httpHeader("X-Scal-Content-Language")
+    ContentLanguage: String,
+
     @httpHeader("X-Scal-Tags")
     Tags: String,
     

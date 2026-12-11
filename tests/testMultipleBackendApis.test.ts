@@ -24,6 +24,9 @@ import { createTestClient, testConfig } from './testSetup';
 import { describeForMongoBackend } from './testHelpers';
 import assert from 'assert';
 import crypto from 'crypto';
+import http, { Server } from 'http';
+import { AddressInfo } from 'net';
+import { promisify } from 'util';
 
 describeForMongoBackend('CloudServer Multiple Backend API Tests', () => {
     let backbeatRoutesClient: BackbeatRoutesClient;
@@ -245,5 +248,80 @@ describeForMongoBackend('CloudServer Multiple Backend API Tests', () => {
         const completeMPUCommand = new MultipleBackendCompleteMPUCommand(completeMPUInput);
         const completeMPUResult = await backbeatRoutesClient.send(completeMPUCommand);
         assert.strictEqual(completeMPUResult.$metadata.httpStatusCode, 200);
+    });
+});
+
+// Captures the requests actually sent, so inputs missing from the models are caught
+describe('Multiple Backend request serialization', () => {
+    let server: Server;
+    let client: BackbeatRoutesClient;
+    let headers: http.IncomingHttpHeaders;
+
+    beforeAll(async () => {
+        server = http.createServer((req, res) => {
+            headers = req.headers;
+            req.resume();
+            req.on('end', () => {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end('{}');
+            });
+        });
+        await promisify<number, string>(server.listen).call(server, 0, '127.0.0.1');
+        const { port } = server.address() as AddressInfo;
+        client = new BackbeatRoutesClient({
+            endpoint: `http://127.0.0.1:${port}`,
+            credentials: { accessKeyId: 'a', secretAccessKey: 'b' },
+            region: 'us-east-1',
+            maxAttempts: 1,
+        });
+    });
+
+    afterAll(async () => {
+        client.destroy();
+        await promisify(server.close).call(server);
+    });
+
+    beforeEach(() => {
+        headers = {};
+    });
+
+    const baseInput = {
+        Bucket: 'bucket',
+        Key: 'key',
+        StorageClass: 'us-east-1',
+        ContentType: 'text/plain',
+        Body: Buffer.from('data'),
+    };
+
+    describe.each([
+        {
+            name: 'MultipleBackendPutObject',
+            send: (input: Partial<MultipleBackendPutObjectInput>) =>
+                client.send(new MultipleBackendPutObjectCommand({ ...baseInput, ...input })),
+        },
+        {
+            name: 'MultipleBackendInitiateMPU',
+            send: (input: Partial<MultipleBackendInitiateMPUInput>) =>
+                client.send(new MultipleBackendInitiateMPUCommand({ ...baseInput, ...input })),
+        },
+        {
+            name: 'MultipleBackendCompleteMPU',
+            send: (input: Partial<MultipleBackendCompleteMPUInput>) =>
+                client.send(new MultipleBackendCompleteMPUCommand({ ...baseInput, ...input })),
+        },
+    ])('$name', ({ send }) => {
+        it.each(['fr-FR', 'en-US, fr-FR'])('should send ContentLanguage %s as X-Scal-Content-Language', async lang => {
+            await send({ ContentLanguage: lang });
+
+            expect(headers['x-scal-content-language']).toBe(lang);
+            expect(headers).not.toHaveProperty('content-language');
+        });
+
+        it('should omit X-Scal-Content-Language when ContentLanguage is not set', async () => {
+            await send({});
+
+            expect(headers).not.toHaveProperty('x-scal-content-language');
+            expect(headers['x-scal-content-type']).toBe('text/plain');
+        });
     });
 });
