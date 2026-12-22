@@ -19,6 +19,7 @@ service CloudserverBackbeatRoutes {
         GetBucketIndexes,
         GetBucketMetadata,
         GetMetadata,
+        GetNotificationDestinationRecord,
         GetObject,
         GetObjectList,
         GetRaftBuckets,
