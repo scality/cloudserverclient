@@ -47,6 +47,12 @@ characters matching `destinationNamePattern`), for callers that want to fail
 before a request; the client itself sends any name as given. See
 `examples/notificationDestinations.ts`.
 
+`GetNotificationDestinationRecordCommand` is an operation of
+`BackbeatRoutesClient`, not of this client. It reads the stored record of a
+destination, secrets included, from the internal port of CloudServer, which
+answers only the service user of its configuration. The client logs no part of
+the record.
+
 ### Local testing
 
 1. Install dependencies & build the smithy client: `yarn build`
